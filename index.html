@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="tr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NEXUS · Yaşayan Geçit</title>
+<link rel="stylesheet" href="./style.css">
+<body>
+<header><div><b>NEXUS</b><small>YAŞAYAN GEÇİT</small></div><button id="vr">Enter VR ↗</button></header>
+<section><canvas id="preview" width="320" height="240" hidden></canvas><video muted playsinline hidden></video>
+<div id="status" aria-live="polite">Mekân yükleniyor…</div>
+<details><summary>Ayarlar ve el hareketleri</summary>
+<label>Yürüme <output></output><input id="speed" type="range" min=".3" max="3" step=".1" value="1.4"></label>
+<label>Dönüş <output></output><input id="turn" type="range" min="10" max="100" value="42"></label>
+<label>Dalga <output></output><input id="wave" type="range" min="0" max="130" value="90"></label>
+<p>Başparmağını işaret parmağına dokundurarak ilerle. Yüzük parmağıyla sola, serçe parmağınla sağa dön. Durmak için bırak.</p>
+<button id="reset">Konumu sıfırla</button></details>
+<nav><button id="cam">Kamerayı aç</button><button id="tour">Otomatik tur</button><button id="pulse">Darbe</button></nav>
+</section>
+<footer><span id="stats"></span><span>WASD · Ok tuşları · Sürükleyerek bak</span></footer>
+<script type="module" src="./app.js"></script>
+</body></html>
