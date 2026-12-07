@@ -26,7 +26,15 @@ export function xrHands(frame,space){
  for(const source of frame.session.inputSources){
    if(!source.hand)continue;
    const points=[];
-   for(const [i,joint] of [[0,'wrist'],[4,'thumb-tip'],[8,'index-finger-tip'],[9,'middle-finger-phalanx-proximal'],[16,'ring-finger-tip'],[20,'pinky-finger-tip']]){
+   const digits=['index','middle','ring','pinky'];
+   for(const [n,digit] of digits.entries()){
+     for(const [k,part] of ['phalanx-proximal','phalanx-intermediate','phalanx-distal'].entries()){
+       const joint=source.hand.get(digit+'-finger-'+part);
+       const pose=joint&&frame.getJointPose(joint,space);
+       if(pose)points[5+n*4+k]=pose.transform.position;
+     }
+   }
+   for(const [i,joint] of [[0,'wrist'],[4,'thumb-tip'],[8,'index-finger-tip'],[12,'middle-finger-tip'],[16,'ring-finger-tip'],[20,'pinky-finger-tip']]){
      const pose=frame.getJointPose(source.hand.get(joint),space);
      if(pose)points[i]=pose.transform.position;
    }

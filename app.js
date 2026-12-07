@@ -92,7 +92,7 @@ function frameModel(dt){
  });
 }
 
-let session=null,usingCam=false,touring=false,drag=null,clock=0,pulse=100,previous=0;
+let vrHintUntil=0,session=null,usingCam=false,touring=false,drag=null,clock=0,pulse=100,previous=0;
 const keys=new Set(),axis=new T.Vector3(0,1,0);
 function tour(on){
  touring=on;
@@ -162,7 +162,7 @@ $('vr').onclick=async()=>{
  try{
    session=await navigator.xr.requestSession('immersive-vr',{requiredFeatures:['local-floor','hand-tracking']});
    session.addEventListener('end',()=>{session=null;reset();gesture(new Map());message('')},{once:true});
-   await renderer.xr.setSession(session);
+   await renderer.xr.setSession(session);vrHintUntil=clock+7;
  }catch{
    await session?.end().catch(()=>{});
    session=null;message('VR açılamadı. Quest’te el takibini, zemin sınırını ve site izinlerini kontrol et.');
@@ -173,6 +173,108 @@ const ink=hud.getContext('2d'),texture=new T.CanvasTexture(hud);
 const panel=new T.Mesh(new T.PlaneGeometry(.72,.06),new T.MeshBasicMaterial({map:texture,transparent:true,depthTest:false}));
 panel.renderOrder=10;scene.add(panel);
 const head=new T.Vector3(),forward=new T.Vector3(),rotation=new T.Quaternion();
+// XR joint positions and this panel both use the local-floor coordinate system.
+function makePalmMenu(){
+ const surface=document.createElement('canvas');
+ surface.width=900;surface.height=600;
+ const brush=surface.getContext('2d');
+ const map=new T.CanvasTexture(surface);
+ map.colorSpace=T.SRGBColorSpace;
+ const menu=new T.Mesh(new T.PlaneGeometry(.18,.12),new T.MeshBasicMaterial({map,transparent:true,depthTest:false,depthWrite:false}));
+ menu.renderOrder=50;menu.visible=false;rig.add(menu);
+ const cursor=new T.Mesh(new T.SphereGeometry(.004,12,8),new T.MeshBasicMaterial({color:0xffda91,depthTest:false}));
+ cursor.renderOrder=51;menu.add(cursor);
+ const joints=new T.InstancedMesh(new T.SphereGeometry(1,8,6),new T.MeshBasicMaterial({color:0x8cf9ed,transparent:true,opacity:.76}),52);
+ joints.frustumCulled=false;rig.add(joints);
+ const jointMatrix=new T.Matrix4();
+ const controls=[
+   ['Kol değiştir',()=>choose((selected+1)%8)],
+   ['Uzat',()=>extend(0)],
+   ['Kır ve uzat',()=>extend(+$('bend').value)],
+   ['Yükseklik',()=>{
+     const heights=[0,1.5,-1.5];
+     $('lift').value=heights[(heights.indexOf(+$('lift').value)+1)%3];
+     $('lift').oninput();
+   }],
+   ['Darbe',()=>pulse=0],
+   ['Geri al',()=>removeSteps(false)]
+ ];
+ let anchor=null,armed=false,previous='',lastHit=-1,until=0;
+ const v=p=>new T.Vector3(p.x,p.y,p.z);
+ function paint(hover,pressed){
+   const label=names[selected]+'   /   '+$('lift').value+' m   /   '+space.history.length+' adım';
+   const key=label+' '+hover+' '+pressed;
+   if(previous===key)return;
+   previous=key;
+   brush.clearRect(0,0,900,600);
+   function tile(x,y,w,h,r,color){
+     brush.fillStyle=color;brush.beginPath();brush.roundRect(x,y,w,h,r);brush.fill();
+   }
+   tile(0,0,900,600,60,'#8ae8d6');
+   tile(5,5,890,590,56,'#071c2b');
+   brush.textBaseline='middle';brush.textAlign='left';
+   brush.font='bold 39px system-ui';brush.fillStyle='#a4ffeb';brush.fillText('NEXUS',42,65);
+   brush.textAlign='right';brush.font='35px system-ui';brush.fillText(label,855,65);
+   controls.forEach(([title],i)=>{
+     const x=30+i%3*280,y=120+Math.floor(i/3)*220;
+     tile(x+6,y+6,268,208,32,pressed===i?'#ffcf84':hover===i?'#92f5e6':'#17394a');
+     brush.fillStyle=hover===i||pressed===i?'#082131':'#f1fbff';
+     brush.font='bold 34px system-ui';brush.textAlign='center';brush.fillText(title,x+140,y+110,250);
+   });
+   map.needsUpdate=true;
+ }
+ function update(hands,viewer,now){
+   let count=0;
+   for(const points of hands.values())for(const p of points){
+     if(!p||count>=52)continue;
+     const radius=p===points[8] ? .007 : .004;
+     jointMatrix.makeScale(radius,radius,radius).setPosition(p.x,p.y,p.z);
+     joints.setMatrixAt(count++,jointMatrix);
+   }
+   joints.count=count;joints.instanceMatrix.needsUpdate=true;
+   const eyeLocal=rig.worldToLocal(viewer.clone());
+   const old=anchor;
+   anchor=null;
+   for(const [source,p] of hands){
+     if(!p[5]||!p[17]||!p[12]||!['left','right'].includes(source.handedness))continue;
+     const wrist=v(p[0]),up=v(p[9]).sub(wrist);
+     const size=up.length();
+     if(size<.025||v(p[12]).distanceTo(wrist)<size*1.45||v(p[8]).distanceTo(wrist)<size*1.35)continue;
+     const across=v(p[5]).sub(v(p[17]));
+     if(source.handedness==='right')across.negate();
+     const normal=across.cross(up).normalize();
+     const center=wrist.lerp(v(p[9]),.57);
+     const toward=eyeLocal.clone().sub(center);
+     if(toward.length()<.16||toward.length()>.89||normal.dot(toward.normalize())<(old===source ? .42 : .72))continue;
+     anchor=source;
+     menu.position.copy(center).addScaledVector(normal,.035);
+     menu.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(up.clone().cross(normal).normalize(),up.normalize(),normal));
+     if(source===old)break;
+   }
+   menu.visible=!!anchor;cursor.visible=false;
+   if(!anchor){armed=false;return false}
+   if(anchor!==old)armed=false;
+   const other=[...hands].find(([source])=>source!==anchor);
+   let hover=-1;
+   if(other){
+     const finger=v(other[1][8]).sub(menu.position).applyQuaternion(menu.quaternion.clone().invert());
+     const x=450+finger.x*5000,y=300-finger.y*5000;
+     if(finger.z>.036)armed=true;
+     if(Math.abs(finger.x)<.09&&Math.abs(finger.y)<.06&&finger.z>-.018&&finger.z<.09){
+       cursor.visible=true;cursor.position.set(finger.x,finger.y,.002);
+       if(x>=30&&x<870&&y>=120&&y<560)hover=Math.floor((x-30)/280)+3*Math.floor((y-120)/220);
+       if(armed&&hover>=0&&finger.z<.014&&now>until){
+         armed=false;lastHit=hover;until=now+350;controls[hover][1]();
+       }
+     }
+   }else armed=false;
+   paint(hover,now<until?lastHit:-1);
+   return true;
+ }
+ return update;
+}
+const updatePalm=makePalmMenu();
+
 let frames=0,mark=0,fps=0;
 function tick(now,frame){
  const dt=Math.min(.05,Math.max(0,(now-previous)/1000));previous=now;
@@ -192,7 +294,8 @@ function tick(now,frame){
  }catch{
    if(!vr){closeCam();message('El takibi durdu. Kamerayı tekrar açabilirsin.')}
  }
- const action=gesture(hands);
+ const menuOpen=updatePalm(vr?hands:new Map(),head,now);
+ const action=gesture(menuOpen?new Map():hands);
  if(action&&touring)tour(false);
  const down=(a,b)=>!vr&&(keys.has(a)||keys.has(b));
  const turn=Number(action==='Sol'||down('KeyA','ArrowLeft'))-Number(action==='Sağ'||down('KeyD','ArrowRight'));
@@ -210,11 +313,11 @@ function tick(now,frame){
    rig.position.lerpVectors(a,b,f-i);
    rig.rotation.y=Math.atan2(a.x-b.x,a.z-b.z);
    if(tourDistance>=arm.length)tour(false);
- }else if(!outside){
+ }else if(!outside&&!menuOpen){
    rig.position.addScaledVector(forward.normalize(),walk*dt*Number($('speed').value));
    space.constrain(rig.position);
  }
- panel.visible=vr;
+ panel.visible=vr&&!menuOpen&&(!hands.size||clock<vrHintUntil);
  if(vr){
    panel.position.set(0,-.38,-1).applyQuaternion(rotation).add(head);
    panel.quaternion.copy(rotation);
@@ -230,7 +333,7 @@ function tick(now,frame){
    if(vr){
      ink.clearRect(0,0,768,64);ink.fillStyle='#061529bb';ink.fillRect(0,0,768,64);
      ink.fillStyle='#fff';ink.font='20px system-ui';ink.textAlign='center';
-     ink.fillText(hands.size?info:'El takibini aç ve ellerini görüş alanına getir',384,41);texture.needsUpdate=true;
+     ink.fillText(hands.size?'Menü için açık avucunu kendine çevir':'El takibini aç ve ellerini görüş alanına getir',384,41);texture.needsUpdate=true;
    }
  }
  renderer.render(scene,outside&&!vr?overview:camera);
