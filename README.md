@@ -1,12 +1,12 @@
-# NEXUS · Yaşayan Geçit
+# NEXUS · Yaşayan Mekân
 
-Dalgalanan yüzeyin 3, 7, 11 ve 17 frekanslı bileşenleri geçit boyunca yayılır. Darbe düğmesi bulunduğun noktadan çekirdeğe doğru bir dalga yollar. Otomatik tur başlangıçtan çekirdeğe ilerler. Ortam sessizdir.
+Işıklı uçlar sekiz koldan birini büyütür. Alttaki yön tuşları veya 1–8 ile kol seç. Kolu uzat düz bir parça ekler. Kır ve uzat, seçilen açıyı son doğrultuya ekler. Yükselme her yeni parça için düşey farkı belirler. Bir adım yatayda 5 m ilerler. Her kol sekiz adım alır. Hafıza sayfa açıkken saklanır. Geri al en son eklemeyi kaldırır. Temizle tüm kolları başlangıca döndürür. Dışarıda sürükleyerek döndür ve tekerlekle yaklaş. İçeri gir ile merkezden yürü. Otomatik tur seçili kolu takip eder. Darbe merkezden yayılır.
 
 ## GitHub Pages
 
-1. GitHub'da herkese açık bir depo oluştur. ZIP'i açıp içindeki dosyaları doğrudan ana dizine yükle. index.html kökte olmalı. P-ano deposunda dosyalar hazırsa bu adımı atla.
+1. GitHub'da herkese açık bir depo oluştur. ZIP'i açıp içindeki dosyaları doğrudan ana dizine yükle. index.html kökte olmalı. Nexus deposunda dosyalar hazırsa bu adımı atla.
 2. Settings → Pages → Deploy from a branch → main → /(root) → Save.
-3. Yayın tamamlandığında Visit site bağlantısını kopyala. P-ano için beklenen adres https://mytharrowemjan.github.io/P-ano/
+3. Yayın tamamlandığında Visit site bağlantısını kopyala. Nexus için beklenen adres https://mytharrowemjan.github.io/Nexus/
 4. Aynı HTTPS adresini bilgisayarda Chrome veya Edge ile, gözlükte Quest Browser ile aç. Derleme gerekmez. Three.js 0.169.0 ve kamera modeli internet üzerinden yüklenir.
 
 ## Kullanım ve doğrulama
@@ -20,7 +20,7 @@ Dalgalanan yüzeyin 3, 7, 11 ve 17 frekanslı bileşenleri geçit boyunca yayıl
 
 ## Ölçek ve model
 
-space.js içinde scale=70 ve eye=1.60. Bir dünya birimi bir metredir. Ölçüler önce 70'e bölünerek maket koordinatlarına yazılır. 1,60 m göz yüksekliği makette 0,02286 birimdir. model grubu 70 ile büyütülür. 1 m zemin ızgarası ve kapıdaki 10 cm işaretler referanstır. 1:70 metre cinsinden GLB/GLTF eklerken GLTFLoader ile yüklenen sahneyi model grubuna ekle. Tam boy metre modelini doğrudan scene içine yerleştir.
+space.js içinde scale=70 ve eye=1.60. Bir dünya birimi bir metredir. Ölçüler önce 70'e bölünerek maket koordinatlarına yazılır. 1,60 m göz yüksekliği makette 0,02286 birimdir. model grubu 70 ile büyütülür. Yürüyüş şeridi 2,70 m genişliğindedir. 1:70 metre cinsinden GLB/GLTF eklerken GLTFLoader ile yüklenen sahneyi model grubuna ekle. Tam boy metre modelini doğrudan scene içine yerleştir.
 
 Oyuncu grubu model dışında ve gerçek ölçektedir. Masaüstü göz yüksekliği eye ile belirlenir. VR'da local-floor ve gerçek baş pozu kullanılır. Yürüyüş hızı m/s, dönüş °/s cinsindendir. Sanal dönüş başın düşey ekseni etrafındadır. Yürüyüş yatay görüş doğrultusunu izler.
 
